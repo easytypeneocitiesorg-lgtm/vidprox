@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proxy</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0d10;
+        --bar: #14181d;
+        --border: #262d36;
+        --text: #e7ecf3;
+        --muted: #8b97a7;
+        --accent: #4c8dff;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        background: var(--bar);
+        border-bottom: 1px solid var(--border);
+      }
+      form { flex: 1 1 auto; display: flex; gap: 8px; min-width: 0; }
+      input[type="text"] {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 9px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #0e1216;
+        color: var(--text);
+        font: inherit;
+        outline: none;
+      }
+      input[type="text"]:focus { border-color: var(--accent); }
+      button {
+        padding: 9px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #1b2027;
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+      button:hover { filter: brightness(1.12); }
+      main { flex: 1 1 auto; position: relative; min-height: 0; }
+      iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+      #progress {
+        position: absolute;
+        top: 0; left: 0;
+        height: 2px;
+        width: 0;
+        background: var(--accent);
+        opacity: 0;
+        transition: width 0.4s ease, opacity 0.3s ease;
+        z-index: 2;
+      }
+      #progress.active { width: 85%; opacity: 1; }
+      #progress.done { width: 100%; opacity: 0; }
+      #hint {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        pointer-events: none;
+        text-align: center;
+        padding: 24px;
+      }
+      #hint.hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <form id="nav" autocomplete="off">
+        <input
+          id="url"
+          type="text"
+          spellcheck="false"
+          autocapitalize="off"
+          placeholder="Enter a website address"
+          aria-label="Website address"
+        />
+        <button class="primary" type="submit">Go</button>
+        <button type="button" id="reload" title="Reload">Reload</button>
+      </form>
+    </header>
+    <main>
+      <div id="progress"></div>
+      <div id="hint">Enter a website address to load it through the proxy.</div>
+      <iframe
+        id="frame"
+        title="Proxied website"
+        allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; picture-in-picture; web-share"
+        allowfullscreen
+      ></iframe>
+    </main>
+
+    <script src="/bootstrap-init.js"></script>
+    <script type="module">
+      // Change this if you want the proxy to open a specific site by default.
+      const DEFAULT_SITE = "https://example.com";
+
+      const frameEl = document.getElementById("frame");
+      const input = document.getElementById("url");
+      const hint = document.getElementById("hint");
+      const progress = document.getElementById("progress");
+
+      // Accept ?url=... so the proxy can be linked straight to a destination.
+      const fromQuery = new URLSearchParams(location.search).get("url");
+      const startSite = fromQuery || DEFAULT_SITE;
+      input.value = startSite;
+
+      let controller;
+      let frame;
+      try {
+        controller = await initBootstrap();
+        frame = controller.createFrame(frameEl, {});
+      } catch (err) {
+        hint.textContent = "The proxy failed to start: " + (err && err.message ? err.message : String(err));
+        throw err;
+      }
+
+      function normalize(value) {
+        const raw = String(value || "").trim();
+        if (!raw) return null;
+        try {
+          return new URL(raw.includes("://") ? raw : "https://" + raw).href;
+        } catch {
+          return null;
+        }
+      }
+
+      function go(url) {
+        const target = normalize(url);
+        if (!target) {
+          hint.textContent = "That does not look like a valid address.";
+          hint.classList.remove("hidden");
+          return;
+        }
+        input.value = target;
+        hint.classList.add("hidden");
+        progress.className = "active";
+        try {
+          frame.go(target);
+        } catch (err) {
+          hint.textContent = "Could not load that address: " + (err && err.message ? err.message : String(err));
+          hint.classList.remove("hidden");
+        }
+        // Keep the address bar shareable.
+        const q = new URLSearchParams(location.search);
+        q.set("url", target);
+        history.replaceState(null, "", location.pathname + "?" + q.toString());
+      }
+
+      frameEl.addEventListener("load", () => {
+        progress.className = "done";
+        setTimeout(() => {
+          progress.className = "";
+        }, 500);
+      });
+
+      document.getElementById("nav").addEventListener("submit", (e) => {
+        e.preventDefault();
+        go(input.value);
+      });
+      document.getElementById("reload").addEventListener("click", () => {
+        progress.className = "active";
+        try {
+          frame.reload();
+        } catch {
+          go(input.value || DEFAULT_SITE);
+        }
+      });
+
+      go(startSite);
+    </script>
+  </body>
+</html>

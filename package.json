@@ -1,0 +1,19 @@
+{
+  "name": "scramjet-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Render-hosted web proxy built on Scramjet + Wisp. Rewrites HTML, CSS and JavaScript in a service worker so proxied sites behave like the originals.",
+  "type": "module",
+  "engines": {
+    "node": ">=20 <23"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "prefetch": "node scripts/prefetch.mjs"
+  },
+  "dependencies": {
+    "@mercuryworkshop/proxy-bootstrap": "0.0.5",
+    "express": "^4.19.2"
+  },
+  "license": "AGPL-3.0-only"
+}

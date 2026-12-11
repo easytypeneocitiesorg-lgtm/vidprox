@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: scramjet-proxy
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run prefetch
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
